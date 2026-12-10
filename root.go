@@ -102,7 +102,12 @@ func Bisection(f F, a, b float64, opts ...Option) (Result, error) {
 	for i := 1; i <= c.maxIter; i++ {
 		m := (a + b) / 2
 		fm := f(m)
-		log = append(log, Step{N: i, X: m, FX: fm, Step: math.Abs(m - prev)})
+		// The first iteration has no previous point, so its step is 0, never NaN.
+		step := 0.0
+		if i > 1 {
+			step = math.Abs(m - prev)
+		}
+		log = append(log, Step{N: i, X: m, FX: fm, Step: step})
 		if fm == 0 || math.Abs(m-prev) <= c.tol || (b-a)/2 <= c.tol {
 			return Result{Root: m, FAt: fm, Iters: i, Log: log, Method: "bisection"}, nil
 		}
@@ -132,7 +137,7 @@ func Newton(f F, df F, x0 float64, opts ...Option) (Result, error) {
 		return Result{}, fmt.Errorf("%w: x0=%v", ErrBadInterval, x0)
 	}
 	x := x0
-	log := []Step{}
+	log := []Step{{N: 0, X: x0, FX: f(x0), Step: 0}}
 	for i := 1; i <= c.maxIter; i++ {
 		fx := f(x)
 		d := df(x)
@@ -175,7 +180,7 @@ func Secant(f F, x0, x1 float64, opts ...Option) (Result, error) {
 		return Result{}, fmt.Errorf("%w: x0=%v x1=%v", ErrBadInterval, x0, x1)
 	}
 	f0, f1 := f(x0), f(x1)
-	log := []Step{}
+	log := []Step{{N: 0, X: x1, FX: f1, Step: 0}}
 	for i := 1; i <= c.maxIter; i++ {
 		den := f1 - f0
 		if den == 0 {
@@ -217,11 +222,16 @@ func Hybrid(f F, a, b float64, opts ...Option) (Result, error) {
 
 	x := (a + b) / 2
 	log := []Step{}
-	prev := math.NaN()
+	prevX := math.NaN()
 	for i := 1; i <= c.maxIter; i++ {
 		fx := f(x)
+		// Same convention as the other solvers: the first logged point has step 0.
+		stepToHere := 0.0
+		if i > 1 {
+			stepToHere = math.Abs(x - prevX)
+		}
 		if fx == 0 {
-			log = append(log, Step{N: i, X: x, FX: 0, Step: math.Abs(x - prev)})
+			log = append(log, Step{N: i, X: x, FX: 0, Step: stepToHere})
 			return Result{Root: x, FAt: 0, Iters: i, Log: log, Method: "hybrid"}, nil
 		}
 		// Maintain the bracket around x.
@@ -240,12 +250,11 @@ func Hybrid(f F, a, b float64, opts ...Option) (Result, error) {
 		if !(next > math.Min(a, b) && next < math.Max(a, b)) || math.IsNaN(next) {
 			next = (a + b) / 2 // outside the bracket: fall back to bisection
 		}
-		step := math.Abs(next - x)
-		log = append(log, Step{N: i, X: x, FX: fx, Step: step})
-		if step <= c.tol || math.Abs(b-a) <= c.tol || math.Abs(fx) <= c.tol {
+		log = append(log, Step{N: i, X: x, FX: fx, Step: stepToHere})
+		if math.Abs(next-x) <= c.tol || math.Abs(b-a) <= c.tol || math.Abs(fx) <= c.tol {
 			return Result{Root: x, FAt: fx, Iters: i, Log: log, Method: "hybrid"}, nil
 		}
-		prev = x
+		prevX = x
 		x = next
 	}
 	return Result{Root: x, FAt: f(x), Iters: len(log), Log: log, Method: "hybrid"},
@@ -274,6 +283,7 @@ func Brent(f F, a, b float64, opts ...Option) (Result, error) {
 	cc, fc := a, fa
 	d := b - a
 	e := d
+	log = append(log, Step{N: 0, X: b, FX: fb, Step: 0})
 	for i := 1; i <= c.maxIter; i++ {
 		if (fb > 0 && fc > 0) || (fb < 0 && fc < 0) {
 			cc, fc = a, fa
