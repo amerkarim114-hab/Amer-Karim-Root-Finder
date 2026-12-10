@@ -222,7 +222,7 @@ func Hybrid(f F, a, b float64, opts ...Option) (Result, error) {
 
 	x := (a + b) / 2
 	log := []Step{}
-	prevX := math.NaN()
+	prevX, prevFX := math.NaN(), math.NaN()
 	for i := 1; i <= c.maxIter; i++ {
 		fx := f(x)
 		// Same convention as the other solvers: the first logged point has step 0.
@@ -240,21 +240,23 @@ func Hybrid(f F, a, b float64, opts ...Option) (Result, error) {
 		} else {
 			a, fa = x, fx
 		}
-		// Secant step from the bracket end with the smaller |f|, guarded by the bracket.
-		var next float64
-		if math.Abs(fa) < math.Abs(fb) {
-			next = a - fa*(x-a)/(fx-fa)
-		} else {
-			next = b - fb*(x-b)/(fx-fb)
+		// Secant step through the last two iterates. Using the previous iterate (not a
+		// bracket end) is what makes this hybrid fast: the secant line follows the local
+		// slope instead of cutting across the whole bracket. The step is only accepted
+		// when it stays strictly inside the bracket, so convergence is still guaranteed.
+		next := math.NaN()
+		if !math.IsNaN(prevX) && fx != prevFX {
+			next = x - fx*(x-prevX)/(fx-prevFX)
 		}
-		if !(next > math.Min(a, b) && next < math.Max(a, b)) || math.IsNaN(next) {
+		lo, hi := math.Min(a, b), math.Max(a, b)
+		if math.IsNaN(next) || math.IsInf(next, 0) || !(next > lo && next < hi) {
 			next = (a + b) / 2 // outside the bracket: fall back to bisection
 		}
 		log = append(log, Step{N: i, X: x, FX: fx, Step: stepToHere})
 		if math.Abs(next-x) <= c.tol || math.Abs(b-a) <= c.tol || math.Abs(fx) <= c.tol {
 			return Result{Root: x, FAt: fx, Iters: i, Log: log, Method: "hybrid"}, nil
 		}
-		prevX = x
+		prevX, prevFX = x, fx
 		x = next
 	}
 	return Result{Root: x, FAt: f(x), Iters: len(log), Log: log, Method: "hybrid"},
