@@ -45,7 +45,7 @@ exact 2.094551481542327
 error 4.441e-16
 ```
 
-On the same cubic, at the same tolerance: bisection needs 40 iterations, the hybrid 16, Brent 7.
+On the same cubic, at the same tolerance: bisection needs 40 iterations, the hybrid 8, Brent 7. The hybrid takes its secant step through the last two iterates and only accepts it when it stays inside the bracket, so it keeps bisection's guarantee without bisection's iteration count.
 
 Problems available: `sqrt2`, `cosx`, `cubic` (x^3 - 2x - 5), `sin`, `exp2`, `kepler`. The Kepler case solves `E - e sin E = M`, so `-ecc 0.5 -mean 1.0` gives `E = 1.498701133517140`, the same value the C++ Kepler solver in this account returns.
 
@@ -67,11 +67,21 @@ go test ./...
 go vet ./...
 ```
 
-The suite covers: bisection on x^2 - 2 to 1e-10 with a non-growing step; Newton converging in a handful of iterations with the error shrinking every step; the numeric derivative agreeing with the analytic one to 1e-9; the secant method on cos x = x; the hybrid surviving a start where Newton stalls and never leaving its bracket; Brent beating bisection in iteration count on the same root; four known roots each solved by three methods; a root exactly at an endpoint; `ErrNoSignChange` for a function with no root; every bad-argument path; the iteration limit being reported rather than hidden; and the quadratic solver including the large-coefficient case where the naive formula loses the small root.
+The suite covers: bisection on x^2 - 2 to 1e-10 with a non-growing step; Newton converging in a handful of iterations with the error shrinking every step; the numeric derivative agreeing with the analytic one to 1e-9; the secant method on cos x = x; the hybrid surviving a start where Newton stalls and never leaving its bracket; Brent beating bisection in iteration count on the same root; four known roots each solved by three methods; a root exactly at an endpoint; `ErrNoSignChange` for a function with no root; every bad-argument path; the iteration limit being reported rather than hidden; the hybrid being strictly faster than bisection with an error that never grows from step to step; and the quadratic solver including the large-coefficient case where the naive formula loses the small root.
 
 ## CI
 
 `.github/workflows/ci.yml` runs on every push and pull request: gofmt, vet, the tests, a build and three smoke runs, on Go 1.21, 1.22 and 1.23.
+
+## Regenerating the demo data
+
+`index.html` reads its numbers from an inline JSON block, and that block is written by a script that runs the real command:
+
+```bash
+python3 tools/gen_demo.py --index index.html
+```
+
+It runs `rootfind` for bisection, hybrid and Brent on the same cubic, parses the printed iteration log and rewrites both `demo_data.json` and the data block in `index.html`. No value on the page is typed by hand.
 
 ## Licence
 
