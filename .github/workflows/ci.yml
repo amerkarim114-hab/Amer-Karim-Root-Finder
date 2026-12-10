@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: go ${{ matrix.go }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ["1.21", "1.22", "1.23"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+      - name: gofmt must be clean
+        run: test -z "$(gofmt -l .)"
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./... -count=1
+      - name: Build the command
+        run: go build -o rootfind ./cmd/rootfind
+      - name: Command smoke runs
+        run: |
+          ./rootfind -f cubic -a 2 -b 3 -method brent
+          ./rootfind -f cosx -x0 1 -method newton
+          ./rootfind -f kepler -a 0 -b 3.14159265358979 -method bisection -ecc 0.5 -mean 1.0
