@@ -282,3 +282,41 @@ func TestNoNaNAnywhereInTheLog(t *testing.T) {
 		}
 	}
 }
+
+// TestHybridBeatsBisection pins the property that makes the hybrid worth having:
+// it must use far fewer iterations than plain bisection, and its iterates must
+// walk steadily towards the root (a secant step through the last two iterates,
+// guarded by the bracket). A regression to "bisection with an occasional secant
+// step from a bracket end" makes this test fail: that version needed 16 steps and
+// its error bounced between 1e-12 and 1e-3.
+func TestHybridBeatsBisection(t *testing.T) {
+	cubic := func(x float64) float64 { return x*x*x - 2*x - 5 }
+	const exact = 2.0945514815423265
+	opts := []Option{WithTolerance(1e-12)}
+
+	bi, err := Bisection(cubic, 2, 3, opts...)
+	if err != nil {
+		t.Fatalf("bisection: %v", err)
+	}
+	hy, err := Hybrid(cubic, 2, 3, opts...)
+	if err != nil {
+		t.Fatalf("hybrid: %v", err)
+	}
+	if hy.Iters >= bi.Iters {
+		t.Fatalf("hybrid took %d iterations, bisection took %d: hybrid must be faster", hy.Iters, bi.Iters)
+	}
+	if hy.Iters > 10 {
+		t.Fatalf("hybrid took %d iterations, want <= 10", hy.Iters)
+	}
+	if math.Abs(hy.Root-exact) > 1e-12 {
+		t.Fatalf("hybrid root = %.17g, want %.17g", hy.Root, exact)
+	}
+	prev := math.Inf(1)
+	for _, s := range hy.Log {
+		e := math.Abs(s.X - exact)
+		if e > prev {
+			t.Fatalf("hybrid error grew at iteration %d: %.3e after %.3e", s.N, e, prev)
+		}
+		prev = e
+	}
+}
