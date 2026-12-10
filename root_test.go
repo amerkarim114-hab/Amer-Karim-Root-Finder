@@ -30,7 +30,7 @@ func TestBisectionSquareRootOfTwo(t *testing.T) {
 		t.Fatalf("metadata wrong: %+v", r)
 	}
 	// Bisection halves the bracket, so the step never grows.
-	for i := 1; i < len(r.Log); i++ {
+	for i := 2; i < len(r.Log); i++ {
 		if r.Log[i].Step > r.Log[i-1].Step+1e-12 {
 			t.Fatalf("step grew at iteration %d", i)
 		}
@@ -250,5 +250,35 @@ func TestPolynomialRoots(t *testing.T) {
 	}
 	if math.Abs(got[0]*got[1]-1) > 1e-6 {
 		t.Fatalf("product of roots should be 1, got %v", got[0]*got[1])
+	}
+}
+
+func TestNoNaNAnywhereInTheLog(t *testing.T) {
+	// A NaN in a public field is a bug even when the root itself is right: it poisons
+	// anything that formats or plots the log.
+	f := func(x float64) float64 { return x*x*x - 2*x - 5 }
+	solvers := map[string]func() (Result, error){
+		"bisection": func() (Result, error) { return Bisection(f, 2, 3) },
+		"hybrid":    func() (Result, error) { return Hybrid(f, 2, 3) },
+		"brent":     func() (Result, error) { return Brent(f, 2, 3) },
+		"secant":    func() (Result, error) { return Secant(f, 2, 3) },
+		"newton":    func() (Result, error) { return NewtonNumeric(f, 2.5) },
+	}
+	for name, solve := range solvers {
+		r, err := solve()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if math.IsNaN(r.Root) || math.IsNaN(r.FAt) {
+			t.Fatalf("%s: root or f(root) is NaN", name)
+		}
+		for _, s := range r.Log {
+			if math.IsNaN(s.X) || math.IsNaN(s.FX) || math.IsNaN(s.Step) {
+				t.Fatalf("%s: NaN in log at iteration %d: %+v", name, s.N, s)
+			}
+		}
+		if len(r.Log) > 0 && r.Log[0].Step != 0 {
+			t.Fatalf("%s: first step should be 0, got %v", name, r.Log[0].Step)
+		}
 	}
 }
