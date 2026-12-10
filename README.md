@@ -47,7 +47,7 @@ error 4.441e-16
 
 On the same cubic, at the same tolerance: bisection needs 40 iterations, the hybrid 8, Brent 7. The hybrid takes its secant step through the last two iterates and only accepts it when it stays inside the bracket, so it keeps bisection's guarantee without bisection's iteration count.
 
-Problems available: `sqrt2`, `cosx`, `cubic` (x^3 - 2x - 5), `sin`, `exp2`, `kepler`. The Kepler case solves `E - e sin E = M`, so `-ecc 0.5 -mean 1.0` gives `E = 1.498701133517140`, the same value the C++ Kepler solver in this account returns.
+Problems available: `sqrt2`, `cosx`, `cubic` (x^3 - 2x - 5), `sin`, `exp2`, `kepler`. The Kepler case solves `E - e sin E = M`, so `-ecc 0.5 -mean 1.0` gives `E = 1.498701133517140` (residual about 1e-14), the same value to about 1e-12 that the C++ Kepler solver in this account returns, `1.4987011335178655`.
 
 ## Use as a library
 
