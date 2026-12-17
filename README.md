@@ -1,3 +1,11 @@
+<!-- ak-author -->
+<p align="center">
+  <a href="https://eng-amer-karim.vercel.app"><img src="author.png" width="88" height="88" alt="Eng. Amer Karim"></a><br>
+  <a href="https://eng-amer-karim.vercel.app"><b>Eng. Amer Karim</b> — Senior 2027 · One Day or Day One</a>
+</p>
+
+---
+
 # Amer Karim Root Finder
 
 Solving `f(x) = 0` for one variable, in Go, for physics and engineering work: the eccentric anomaly in Kepler's equation, an equilibrium position, the time when a projectile passes a height. Five methods, each returning its full iteration log so the convergence is visible instead of claimed.
